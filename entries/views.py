@@ -38,9 +38,11 @@ def home(request):
 
 
 def entries_list(request):
-    """Journal / stories list (logged-in users; staff see all, others see published + their own)."""
+    """Journal / stories list (staff see all, logged-in users see published + their own, guests see published)."""
     if request.user.is_staff:
         entries = JournalEntry.objects.all().order_by('-created_at')
+    elif not request.user.is_authenticated:
+        entries = JournalEntry.objects.filter(is_published=True).order_by('-created_at')
     else:
         entries = JournalEntry.objects.filter(
             Q(is_published=True) | Q(author=request.user)
@@ -273,6 +275,11 @@ def path_events_calendar(request):
         year = int(year)
         month = int(month)
     except (ValueError, TypeError):
+        year = now.year
+        month = now.month
+    # Out-of-range values (e.g. ?month=13) would crash datetime(); show the current month instead.
+    # The upper year bound leaves room for the following month (month_end / next link).
+    if not (1 <= month <= 12 and 1 <= year <= 9998):
         year = now.year
         month = now.month
     
